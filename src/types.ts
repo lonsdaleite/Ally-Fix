@@ -31,16 +31,17 @@ export interface GyroOptions {
   mode: GyroMode;
 }
 
+// The first entry is the default (DEFAULT_MODE in fixes/gyro.py).
 export const GYRO_MODES: { data: GyroMode; label: string; description: string }[] = [
-  {
-    data: "simple",
-    label: "Simple",
-    description: "Fixes the gyro in regular games. In Valve's Source games (Portal 2, Half-Life 2) Yaw and Roll stay swapped.",
-  },
   {
     data: "complex",
     label: "Complex",
     description: "Fixes the gyro everywhere. Steam has to be restarted when this mode is switched on or off.",
+  },
+  {
+    data: "simple",
+    label: "Simple",
+    description: "Fixes the gyro in regular games. In Valve's Source games (Portal 2, Half-Life 2) Yaw and Roll stay swapped.",
   },
   {
     data: "deck",

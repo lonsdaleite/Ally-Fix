@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import os
 import re
+import time
 
 import decky
 
@@ -16,7 +17,8 @@ BINARY = "/usr/bin/inputplumber"
 _VERSION_RE = re.compile(r"\binputplumber\s+v?(\d+(?:\.\d+)+)")
 
 _lock: asyncio.Lock | None = None
-_version_cache: tuple[float, str | None] = (-1.0, None)
+_version_cache: tuple[float, str | None, float] = (-1.0, None, 0.0)
+_RETRY_UNKNOWN_S = 30.0  # a failed probe (busy boot, timeout) is retried, not kept until the next update
 
 
 def sha256(path: str) -> str:
@@ -32,11 +34,12 @@ def version() -> str | None:
         mtime = os.stat(BINARY).st_mtime
     except OSError:
         return None
-    if _version_cache[0] == mtime:
-        return _version_cache[1]
+    cached_mtime, cached, probed = _version_cache
+    if cached_mtime == mtime and (cached is not None or time.monotonic() - probed < _RETRY_UNKNOWN_S):
+        return cached
     code, out = _run_sync((BINARY, "--version"), timeout=5)
     m = _VERSION_RE.search(out) if code == 0 else None
-    _version_cache = (mtime, m.group(1) if m else None)
+    _version_cache = (mtime, m.group(1) if m else None, time.monotonic())
     return _version_cache[1]
 
 

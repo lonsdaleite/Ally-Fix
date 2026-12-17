@@ -21,9 +21,13 @@ export function GyroExtras({
   // Steam's dropdown keeps the option the user picked in its own state; when the change is
   // declined nothing in the store moves, so remount it to show the real value again.
   const [rev, setRev] = useState(0);
-  const d = status.details as { targets?: string[]; deck_uhid?: boolean };
+  const d = status.details as { targets?: string[]; deck_uhid?: boolean; modes?: GyroMode[] };
   const inactive = d.deck_uhid === false && (d.targets?.length ?? 0) > 0;
   const current = GYRO_MODES.find((m) => m.data === options.mode) ?? GYRO_MODES[0];
+  // Modes the installed InputPlumber allows (older backends send no list: all of them).
+  // A chosen mode that is no longer allowed stays visible so the selection is not blank.
+  const allowed = (m: GyroMode) => !d.modes || d.modes.includes(m);
+  const shown = GYRO_MODES.filter((m) => allowed(m.data) || m.data === options.mode);
 
   const setBusy = (b: boolean) => {
     setBusyState(b);
@@ -35,7 +39,7 @@ export function GyroExtras({
   };
 
   const onChange = async (mode: GyroMode) => {
-    if (busy || locked || mode === options.mode) return;
+    if (busy || locked || mode === options.mode || !allowed(mode)) return;
     const cur = store.get();
     // Nothing is touched until the user agrees: with the fix on, a mode change that adds
     // or removes the steam_dev.cfg line only makes sense together with a Steam restart.
@@ -78,8 +82,8 @@ export function GyroExtras({
         <DropdownItem
           key={rev}
           label="Mode"
-          description={current.description}
-          rgOptions={GYRO_MODES.map((m) => ({ data: m.data, label: m.label }))}
+          description={allowed(current.data) ? current.description : "Not available with this InputPlumber version. Pick another mode."}
+          rgOptions={shown.map((m) => ({ data: m.data, label: allowed(m.data) ? m.label : `${m.label} (unavailable)` }))}
           selectedOption={options.mode}
           disabled={busy || locked}
           onChange={(o) => void onChange(o.data as GyroMode)}
