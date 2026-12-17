@@ -18,6 +18,7 @@
  */
 import { reportGamepadLayoutUi } from "./api";
 import { applyControllerArt, revertControllerArt } from "./controllerArt";
+import { steamModules } from "./steamModules";
 import { store } from "./store";
 import type { GamepadLayoutDetails, UiPatchResult } from "./types";
 
@@ -49,30 +50,6 @@ declare global {
   interface Window {
     __allyFixLayout?: Patched;
   }
-}
-
-let req: any;
-function webpackRequire(): any {
-  if (!req) (window as any).webpackChunksteamui?.push([[Math.random()], {}, (r: any) => { req = r; }]);
-  return req;
-}
-
-/** Walk the module factories whose source mentions `needle`, evaluate them, hand each export to `pick`. */
-function findExport(r: any, needle: string, pick: (value: any) => boolean): { value: any; moduleId: string } | null {
-  for (const id of Object.keys(r.m)) {
-    let src = "";
-    try { src = String(r.m[id]); } catch { continue; }
-    if (!src.includes(needle)) continue;
-    let exp: any;
-    try { exp = r(id); } catch { continue; }
-    if (!exp || typeof exp !== "object") continue;
-    for (const k of Object.keys(exp)) {
-      let v: any;
-      try { v = exp[k]; } catch { continue; }
-      if (v && typeof v === "object" && pick(v)) return { value: v, moduleId: id };
-    }
-  }
-  return null;
 }
 
 function gripEntries(table: any): Partial<Record<GripId, Entry>> {
@@ -111,11 +88,11 @@ const fail = (stage: string, error: string): UiPatchResult => ({ ok: false, stag
 
 export function applyLayoutPatch(): UiPatchResult {
   if (window.__allyFixLayout) return window.__allyFixLayout.result;
-  const r = webpackRequire();
-  if (!r?.m) return fail("webpack", "module registry not reachable");
+  const mods = steamModules();
+  if (!mods) return fail("modules", "module registry not reachable");
 
   // ---- stage 1: metadata table, all-or-nothing ---------------------------------
-  const found = findExport(r, "source_filter", (t) => {
+  const found = mods.find("source_filter", (t) => {
     const g = gripEntries(t);
     return IDS.every((id) => g[id]);
   });
@@ -139,7 +116,7 @@ export function applyLayoutPatch(): UiPatchResult {
   }
 
   // ---- stage 2: clamp the bit, only now -------------------------------------------
-  const storeHit = findExport(r, "m_unboundControllerList", (v) => typeof v.GetControllers === "function" && v.m_controllerList !== undefined);
+  const storeHit = mods.find("m_unboundControllerList", (v) => typeof v.GetControllers === "function" && v.m_controllerList !== undefined);
   if (!storeHit) {
     restore(byId, orig);
     return fail("clamp", "controller store not found");
@@ -165,8 +142,8 @@ export function applyLayoutPatch(): UiPatchResult {
   const caps = (cstore.m_controllerList ?? []).filter(isAlly).map((c: any) => "0x" + c.unCapabilities.toString(16));
   // The picture rides along: its failure only shows in the details, never fails the fix.
   let art = "skipped";
-  try { art = applyControllerArt(r); } catch (e) { art = `failed: ${e}`; }
-  const result: UiPatchResult = { ok: true, module: found.moduleId, wrapped: Object.keys(wrapped), caps, art };
+  try { art = applyControllerArt(mods); } catch (e) { art = `failed: ${e}`; }
+  const result: UiPatchResult = { ok: true, modules: mods.kind, module: found.moduleId, wrapped: Object.keys(wrapped), caps, art };
   window.__allyFixLayout = { byId, orig, store: cstore, wrapped, result };
   return result;
 }

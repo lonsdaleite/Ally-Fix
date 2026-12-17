@@ -54,6 +54,7 @@ export interface UiPatchResult {
   ok: boolean;
   stage?: string;
   error?: string;
+  modules?: "webpack" | "esm"; // how the bundle was reached
   module?: string;
   wrapped?: string[];
   caps?: string[];

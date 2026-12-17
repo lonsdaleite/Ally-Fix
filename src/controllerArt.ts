@@ -13,6 +13,7 @@
  * (`cropped_controller_config_controller.png`) to learn the hashed diagram class. Either
  * missing → stock picture, reported as a detail.
  */
+import type { SteamModules } from "./steamModules";
 
 const STYLE_ID = "ally-fix-art";
 const BASE_IMAGE = "cropped_controller_config_controller.png";
@@ -66,24 +67,13 @@ function renderElement(node: any, depth: number): string {
   return !inner && SELF_CLOSING.has(type) ? `<${type}${a}/>` : `<${type}${a}>${inner}</${type}>`;
 }
 
-function findComponent(req: any): ((props: any) => any) | null {
-  for (const id of Object.keys(req.m)) {
-    let src = "";
-    try { src = String(req.m[id]); } catch { continue; }
-    if (!src.includes("LegionGoS")) continue;
-    let exp: any;
-    try { exp = req(id); } catch { continue; }
-    if (!exp || typeof exp !== "object") continue;
-    let v: any;
-    try { v = exp.LegionGoS; } catch { continue; }
-    if (typeof v === "function") return v;
-  }
-  return null;
+function findComponent(mods: SteamModules): ((props: any) => any) | null {
+  return mods.find("LegionGoS", (v) => typeof v.LegionGoS === "function")?.value.LegionGoS ?? null;
 }
 
 /** CSS that swaps the diagram, or an error string. */
-function buildCss(req: any): { css?: string; error?: string } {
-  const comp = findComponent(req);
+function buildCss(mods: SteamModules): { css?: string; error?: string } {
+  const comp = findComponent(mods);
   if (!comp) return { error: "LegionGoS component not found" };
   let svg = "";
   try { svg = renderElement(comp({}), 0); } catch (e) { return { error: `render failed: ${e}` }; }
@@ -151,8 +141,8 @@ function hookPopups() {
 }
 
 /** Returns "ok" or the reason the stock picture stays. */
-export function applyControllerArt(req: any): string {
-  const built = buildCss(req);
+export function applyControllerArt(mods: SteamModules): string {
+  const built = buildCss(mods);
   if (!built.css) return built.error ?? "unknown";
   window.__allyFixArtCss = built.css;
   hookPopups();
